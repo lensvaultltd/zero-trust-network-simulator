@@ -1,0 +1,20 @@
+version: '3.8'
+services:
+  identity-proxy:
+    image: traefik:v2.9
+    ports:
+      - "443:443"
+    networks:
+      - external
+      - secure_internal
+  
+  sensitive-service:
+    image: my-secure-app:latest
+    networks:
+      - secure_internal
+    # No ports exposed, must go through identity-proxy
+
+networks:
+  external:
+  secure_internal:
+    internal: true
