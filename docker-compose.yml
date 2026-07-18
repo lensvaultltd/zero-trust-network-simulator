@@ -1,20 +1,57 @@
 version: '3.8'
+
 services:
-  identity-proxy:
-    image: traefik:v2.9
+  # The Central Brain
+  opa:
+    image: openpolicyagent/opa:latest
     ports:
-      - "443:443"
+      - "8181:8181"
+    volumes:
+      - ./opa/policies:/policies
+    command: ["run", "--server", "/policies"]
     networks:
-      - external
-      - secure_internal
-  
-  sensitive-service:
-    image: my-secure-app:latest
+      - secure_net
+
+  # The Enforcement Point
+  gateway:
+    build: ./gateway
+    ports:
+      - "80:80"
+    depends_on:
+      - opa
     networks:
-      - secure_internal
-    # No ports exposed, must go through identity-proxy
+      - secure_net
+
+  # The Microservices (Isolated from public internet)
+  service-frontend:
+    build: ./microservices
+    environment:
+      - SERVICE_NAME=Frontend
+    networks:
+      - secure_net
+      
+  service-billing:
+    build: ./microservices
+    environment:
+      - SERVICE_NAME=Billing
+    networks:
+      - secure_net
+      
+  service-vault:
+    build: ./microservices
+    environment:
+      - SERVICE_NAME=SecureVault
+    networks:
+      - secure_net
+
+  # The React Visualizer
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "3000:3000"
+    networks:
+      - secure_net
 
 networks:
-  external:
-  secure_internal:
-    internal: true
+  secure_net:
+    driver: bridge
